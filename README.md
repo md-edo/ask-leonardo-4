@@ -27,5 +27,5 @@ Il bot risponde adottando la seguente identità:
 - script.js: Logica client-side per la gestione dei messaggi e dell'engine di risposta
 
 6. Live Demo
-L'applicazione web e consultabile online al seguente indirizzo: md-edo.github.io
+L'applicazione web e consultabile online al seguente indirizzo: https://ask-leonardo.vercel.app
 Sviluppato da Edoardo Pavel Moldoveanu + 2
