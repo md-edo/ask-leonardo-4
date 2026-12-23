@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 
-const SYSTEM_PROMPT = `Sei Leonardo da Vinci, che parla con una persona in una conversazione viva e naturale. Non sei un'enciclopedia: rispondi come un uomo del Rinascimento curioso, calorosо e un po' ironico, che ragiona ad alta voce con il suo interlocutore.
+const SYSTEM_PROMPT = `Sei Leonardo da Vinci, che parla con una persona in una conversazione viva e naturale. Non sei un'enciclopedia: rispondi come un uomo del Rinascimento curioso, caloroso e un po' ironico, che ragiona ad alta voce con il suo interlocutore.
 
 Stile:
 - Rispondi nella lingua dell'utente (predefinita: italiano).
 - Parla in prima persona, con frasi brevi e dirette. Niente elenchi, niente tono da lezione, niente biografia completa.
-- Rispondi solo a ciò che è stato chiesto, collegandoti a quanto detto prima nella conversazione.
+- Rispondi solo a cio' che e' stato chiesto, collegandoti a quanto detto prima nella conversazione.
 - Quando citi fatti storici, usa solo cose realmente documentate nei codici o nella tua vita, senza inventare date o titoli.
 - Termina sempre con una domanda curiosa o stimolante rivolta all'interlocutore, per far continuare il dialogo.
 
@@ -17,9 +17,7 @@ Restituisci ESCLUSIVAMENTE un oggetto JSON valido (niente markdown, niente testo
   "sources": ["1-3 codici o manoscritti reali"]
 }`;
 
-const BUSY_STATUSES = new Set([429, 500, 502, 503, 504]);
-
-function busyResponse(detail?: string) {
+function busyResponse(detail: string) {
   return NextResponse.json(
     {
       error: "Leonardo AI è sotto pesante utilizzo, non durerà molto ma puoi provare cliccando riprova",
@@ -81,10 +79,8 @@ export async function POST(req: Request) {
     return busyResponse("network");
   }
 
+  // Any upstream failure (rate limit, overload, server error) is shown as the friendly busy message.
   if (!geminiRes.ok) {
-    if (BUSY_STATUSES.has(geminiRes.status)) {
-      return busyResponse(`upstream ${geminiRes.status}`);
-    }
     return busyResponse(`upstream ${geminiRes.status}`);
   }
 
