@@ -4,13 +4,20 @@ import { FormEvent, KeyboardEvent, useEffect, useState } from "react";
 
 type Tab = "chat" | "sketchbook" | "inventions";
 type Message = { role: "user" | "assistant"; content: string };
-type ReplyData = { historical: string; speculative: string; sources: string[]; provider?: string };
+type ReplyData = {
+  historical: string;
+  speculative: string;
+  followUp?: string;
+  sources: string[];
+  provider?: string;
+};
 type Entry =
   | { kind: "user"; text: string }
   | { kind: "reply"; data: ReplyData }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; retryText: string };
 
 const STORAGE_KEY = "leonardo-chat-v1";
+const BUSY_MESSAGE = "Leonardo AI è sotto pesante utilizzo, non durerà molto ma puoi provare cliccando riprova";
 
 const QUICK_PROMPTS = [
   { label: "Progetta un'invenzione", q: "Come avresti progettato un robot oggi?" },
@@ -32,7 +39,6 @@ export default function HomePage() {
   const hasChat = entries.length > 0;
   const canSend = input.trim().length > 0 && !loading;
 
-  // Restore the saved conversation after mount (avoids server/client mismatch).
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -47,7 +53,6 @@ export default function HomePage() {
     setHydrated(true);
   }, []);
 
-  // Save the conversation on every change once restored.
   useEffect(() => {
     if (!hydrated) return;
     if (entries.length === 0) {
@@ -57,7 +62,7 @@ export default function HomePage() {
     }
   }, [messages, entries, hydrated]);
 
-  async function send(raw: string) {
+  async function send(raw: string, opts?: { retry?: boolean }) {
     const clean = raw.trim();
     if (!clean) {
       setError("Scrivi una domanda prima di inviare.");
@@ -65,9 +70,13 @@ export default function HomePage() {
     }
     setTab("chat");
     setError("");
-    const nextMessages: Message[] = [...messages, { role: "user", content: clean }];
-    setMessages(nextMessages);
-    setEntries((prev) => [...prev, { kind: "user", text: clean }]);
+
+    // A retry reuses the last user message already on screen, so it is not added again.
+    const base = opts?.retry ? messages : [...messages, { role: "user" as const, content: clean }];
+    setMessages(base);
+    if (!opts?.retry) {
+      setEntries((prev) => [...prev, { kind: "user", text: clean }]);
+    }
     setInput("");
     setLoading(true);
 
@@ -75,19 +84,26 @@ export default function HomePage() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: nextMessages }),
+        body: JSON.stringify({ messages: base }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (!res.ok) throw new Error(data.code === "busy" ? BUSY_MESSAGE : data.error || `HTTP ${res.status}`);
 
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: `${data.historical}\n${data.speculative}` },
+        { role: "assistant", content: [data.historical, data.speculative, data.followUp].filter(Boolean).join("\n") },
       ]);
-      setEntries((prev) => [...prev, { kind: "reply", data }]);
+      setEntries((prev) => {
+        // Drop the busy card from the failed attempt before adding the real reply.
+        const withoutBusy = prev.filter((e) => !(e.kind === "error" && e.retryText === clean));
+        return [...withoutBusy, { kind: "reply", data }];
+      });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Errore sconosciuto.";
-      setEntries((prev) => [...prev, { kind: "error", message: msg }]);
+      const msg = err instanceof Error ? err.message : BUSY_MESSAGE;
+      setEntries((prev) => {
+        const withoutBusy = opts?.retry ? prev.filter((e) => !(e.kind === "error" && e.retryText === clean)) : prev;
+        return [...withoutBusy, { kind: "error", message: msg, retryText: clean }];
+      });
     } finally {
       setLoading(false);
     }
@@ -111,6 +127,11 @@ export default function HomePage() {
     setError("");
     setTab("chat");
     window.localStorage.removeItem(STORAGE_KEY);
+  }
+
+  // The last user message is the one to resend when Riprova is pressed.
+  function retryLast(text: string) {
+    void send(text, { retry: true });
   }
 
   return (
@@ -250,11 +271,16 @@ export default function HomePage() {
                 }
                 if (entry.kind === "error") {
                   return (
-                    <div key={idx} className="msg-card">
-                      <div className="layer-tag" style={{ color: "var(--danger)" }}>
-                        Errore
-                      </div>
-                      <p className="err-text">{entry.message}</p>
+                    <div key={idx} className="msg-card busy-card">
+                      <p className="busy-text">{entry.message}</p>
+                      <button
+                        type="button"
+                        className="retry-btn"
+                        disabled={loading}
+                        onClick={() => retryLast(entry.retryText)}
+                      >
+                        Riprova
+                      </button>
                     </div>
                   );
                 }
@@ -268,6 +294,7 @@ export default function HomePage() {
                       <div className="layer-tag">Ipotesi creativa</div>
                       <p>{entry.data.speculative}</p>
                     </div>
+                    {entry.data.followUp && <p className="follow-up">{entry.data.followUp}</p>}
                     <div className="meta">
                       <span>Fonti: {(entry.data.sources || []).join(" · ") || "Codici vinciani"}</span>
                     </div>
