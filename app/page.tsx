@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, KeyboardEvent, useState } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useState } from "react";
 
 type Tab = "chat" | "sketchbook" | "inventions";
 type Message = { role: "user" | "assistant"; content: string };
@@ -9,6 +9,8 @@ type Entry =
   | { kind: "user"; text: string }
   | { kind: "reply"; data: ReplyData }
   | { kind: "error"; message: string };
+
+const STORAGE_KEY = "leonardo-chat-v1";
 
 const QUICK_PROMPTS = [
   { label: "Progetta un'invenzione", q: "Come avresti progettato un robot oggi?" },
@@ -25,8 +27,35 @@ export default function HomePage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
 
   const hasChat = entries.length > 0;
+  const canSend = input.trim().length > 0 && !loading;
+
+  // Restore the saved conversation after mount (avoids server/client mismatch).
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as { messages?: Message[]; entries?: Entry[] };
+        if (Array.isArray(saved.messages)) setMessages(saved.messages);
+        if (Array.isArray(saved.entries)) setEntries(saved.entries);
+      }
+    } catch {
+      window.localStorage.removeItem(STORAGE_KEY);
+    }
+    setHydrated(true);
+  }, []);
+
+  // Save the conversation on every change once restored.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (entries.length === 0) {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ messages, entries }));
+    }
+  }, [messages, entries, hydrated]);
 
   async function send(raw: string) {
     const clean = raw.trim();
@@ -81,6 +110,7 @@ export default function HomePage() {
     setEntries([]);
     setError("");
     setTab("chat");
+    window.localStorage.removeItem(STORAGE_KEY);
   }
 
   return (
@@ -104,25 +134,13 @@ export default function HomePage() {
         </button>
 
         <nav className="nav-tabs" aria-label="Navigazione principale">
-          <button
-            type="button"
-            className={`nav-tab ${tab === "chat" ? "active" : ""}`}
-            onClick={() => setTab("chat")}
-          >
+          <button type="button" className={`nav-tab ${tab === "chat" ? "active" : ""}`} onClick={() => setTab("chat")}>
             Chat
           </button>
-          <button
-            type="button"
-            className={`nav-tab ${tab === "sketchbook" ? "active" : ""}`}
-            onClick={() => setTab("sketchbook")}
-          >
+          <button type="button" className={`nav-tab ${tab === "sketchbook" ? "active" : ""}`} onClick={() => setTab("sketchbook")}>
             Taccuino
           </button>
-          <button
-            type="button"
-            className={`nav-tab ${tab === "inventions" ? "active" : ""}`}
-            onClick={() => setTab("inventions")}
-          >
+          <button type="button" className={`nav-tab ${tab === "inventions" ? "active" : ""}`} onClick={() => setTab("inventions")}>
             Invenzioni
           </button>
         </nav>
@@ -133,12 +151,7 @@ export default function HomePage() {
             <span>Nuova chat</span>
           </button>
           {!imgFailed ? (
-            <img
-              src="/leonardo.png"
-              alt="Leonardo"
-              className="nav-avatar"
-              onError={() => setImgFailed(true)}
-            />
+            <img src="/leonardo.png" alt="Leonardo" className="nav-avatar" onError={() => setImgFailed(true)} />
           ) : (
             <span className="nav-avatar-fallback" aria-hidden="true">L</span>
           )}
@@ -178,21 +191,11 @@ export default function HomePage() {
                 <line x1="28" y1="292" x2="312" y2="292" stroke="#c6a66c" strokeWidth="0.5" strokeOpacity="0.22" />
                 <line x1="212" y1="38" x2="212" y2="292" stroke="#c6a66c" strokeWidth="0.55" strokeOpacity="0.32" />
                 <line x1="212" y1="194" x2="296" y2="194" stroke="#c6a66c" strokeWidth="0.55" strokeOpacity="0.32" />
-                <path
-                  d="M212 194 A 84 84 0 0 1 296 110 M296 110 A 84 84 0 0 1 212 292"
-                  stroke="#c6a66c"
-                  strokeWidth="0.7"
-                  strokeOpacity="0.42"
-                />
+                <path d="M212 194 A 84 84 0 0 1 296 110 M296 110 A 84 84 0 0 1 212 292" stroke="#c6a66c" strokeWidth="0.7" strokeOpacity="0.42" />
                 <circle cx="242" cy="176" r="18" stroke="#c6a66c" strokeWidth="0.6" strokeOpacity="0.38" />
               </svg>
               {!imgFailed ? (
-                <img
-                  src="/leonardo.png"
-                  alt="Leonardo da Vinci"
-                  className="portrait-img"
-                  onError={() => setImgFailed(true)}
-                />
+                <img src="/leonardo.png" alt="Leonardo da Vinci" className="portrait-img" onError={() => setImgFailed(true)} />
               ) : (
                 <div className="portrait-fallback">L</div>
               )}
@@ -202,7 +205,6 @@ export default function HomePage() {
 
             <form className="composer" onSubmit={onSubmit} noValidate>
               <div className="pill-box">
-                <span className="plus-icon">+</span>
                 <textarea
                   rows={1}
                   value={input}
@@ -213,7 +215,7 @@ export default function HomePage() {
                   }}
                   onKeyDown={onKeyDown}
                 />
-                <button type="submit" className="send-btn" disabled={loading} aria-label="Invia">
+                <button type="submit" className={`send-btn ${canSend ? "" : "send-empty"}`} disabled={!canSend} aria-label="Invia">
                   ↑
                 </button>
               </div>
@@ -268,7 +270,6 @@ export default function HomePage() {
                     </div>
                     <div className="meta">
                       <span>Fonti: {(entry.data.sources || []).join(" · ") || "Codici vinciani"}</span>
-                      <span>{entry.data.provider || "Gemini"}</span>
                     </div>
                   </article>
                 );
@@ -283,7 +284,6 @@ export default function HomePage() {
 
             <form className="composer sticky" onSubmit={onSubmit} noValidate>
               <div className="pill-box">
-                <span className="plus-icon">+</span>
                 <textarea
                   rows={1}
                   value={input}
@@ -294,7 +294,7 @@ export default function HomePage() {
                   }}
                   onKeyDown={onKeyDown}
                 />
-                <button type="submit" className="send-btn" disabled={loading} aria-label="Invia">
+                <button type="submit" className={`send-btn ${canSend ? "" : "send-empty"}`} disabled={!canSend} aria-label="Invia">
                   ↑
                 </button>
               </div>

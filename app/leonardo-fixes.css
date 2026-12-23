@@ -1,0 +1,39 @@
+/* Fixes: mobile navigation, solid sticky composer, grey send button when empty. Design tokens unchanged. */
+
+@media (max-width: 760px) {
+  .topbar {
+    height: auto;
+    grid-template-columns: 1fr auto;
+    row-gap: 12px;
+    padding: 14px 20px 0;
+  }
+  .nav-tabs {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: center;
+    gap: 28px;
+    padding-bottom: 10px;
+  }
+  .nav-tab {
+    font-size: 14px;
+  }
+}
+
+.composer.sticky {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  padding: 12px 0 18px;
+  margin-top: auto;
+  z-index: 10;
+}
+
+.composer.sticky .pill-box {
+  background: #f4f0e9;
+}
+
+.send-btn.send-empty {
+  background: #c4bfb6;
+  opacity: 1;
+  cursor: default;
+}

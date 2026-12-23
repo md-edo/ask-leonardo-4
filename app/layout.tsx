@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Inter } from "next/font/google";
 import "./globals.css";
+import "./leonardo-fixes.css";
 
 const serif = Cormorant_Garamond({
   subsets: ["latin"],
