@@ -37,3 +37,49 @@
   opacity: 1;
   cursor: default;
 }
+
+/* Friendly busy card with retry */
+.busy-card {
+  border-color: var(--gold-line);
+  background: #fbf9f5;
+  text-align: center;
+  align-items: center;
+}
+.busy-text {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.retry-btn {
+  background: none;
+  border: 1px solid var(--gold);
+  color: #7a6440;
+  border-radius: 999px;
+  padding: 9px 22px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.retry-btn:hover:not(:disabled) {
+  background: var(--gold-faint);
+  color: var(--text);
+}
+.retry-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Follow-up question at the end of each reply */
+.follow-up {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 17px;
+  font-style: italic;
+  color: #7a6440;
+  border-top: 1px solid var(--gold-faint);
+  padding-top: 12px;
+  line-height: 1.45;
+}
